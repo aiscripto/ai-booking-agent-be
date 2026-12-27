@@ -79,8 +79,8 @@ jobs:
             - name: Validate Prisma schema
               run: npx prisma validate
 
-            - name: Push Prisma schema to test DB
-              run: npx prisma db push
+            - name: Apply SQL migrations to test DB
+              run: npx prisma migrate deploy
 
             - name: Seed test DB
               run: npm run prisma:seed

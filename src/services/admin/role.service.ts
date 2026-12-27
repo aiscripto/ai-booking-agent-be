@@ -1,6 +1,6 @@
 import { prisma } from '../db.service';
 import { authCache } from '../auth.service';
-import { ADMIN_PERMISSIONS, BUILT_IN_ROLES, BuiltInRole, EXTRA_SYSTEM_ROLES, ExtraSystemRole } from '../../config/permissions';
+import { ADMIN_PERMISSIONS, clinicRoleDefaults, BUILT_IN_ROLES, BuiltInRole, EXTRA_SYSTEM_ROLES, ExtraSystemRole } from '../../config/permissions';
 import { AdminError, isDuplicate } from './admin-error';
 import type { RoleInput } from '../../schemas/admin.schema';
 
@@ -21,6 +21,7 @@ export function isReservedCode(code: string): boolean {
 export class RoleService {
   /** Makes sure the four built-in roles exist as rows for this tenant, so they can be shown and edited. */
   public static async ensureBuiltIn(tenantId: string): Promise<void> {
+    const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId }, select: { industry: true } });
     await prisma.role.createMany({
       data: [
         ...BUILT_IN_CODES.map((code) => ({
@@ -28,7 +29,7 @@ export class RoleService {
           code,
           name: BUILT_IN_ROLES[code].name,
           description: BUILT_IN_ROLES[code].description,
-          permissions: BUILT_IN_ROLES[code].permissions,
+          permissions: clinicRoleDefaults(code, tenant.industry) ?? BUILT_IN_ROLES[code].permissions,
           isSystem: true,
         })),
         ...EXTRA_CODES.map((code) => ({
@@ -36,7 +37,7 @@ export class RoleService {
           code,
           name: EXTRA_SYSTEM_ROLES[code].name,
           description: EXTRA_SYSTEM_ROLES[code].description,
-          permissions: [...EXTRA_SYSTEM_ROLES[code].permissions],
+          permissions: clinicRoleDefaults(code, tenant.industry) ?? [...EXTRA_SYSTEM_ROLES[code].permissions],
           isSystem: true,
         })),
       ],

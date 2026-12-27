@@ -64,7 +64,7 @@ describe('Consultant logins and the audit log', () => {
     const roles = (await adminApi('get', '/api/v1/admin/roles')).body.data as Array<{ id: string; code: string; permissions: string[] }>;
     const consultantRole = roles.find((r) => r.code === 'CONSULTANT')!;
     const adminRole = roles.find((r) => r.code === 'ADMIN')!;
-    expect(consultantRole.permissions).toEqual(['dashboard.view', 'appointments.view', 'appointments.cancel', 'appointments.own_only']);
+    expect(consultantRole.permissions).toEqual(['dashboard.view', 'appointments.view', 'appointments.cancel', 'appointments.own_only', 'clinic.work']);
     // The Admin role is never limited to "own appointments"
     expect(adminRole.permissions).not.toContain('appointments.own_only');
     expect(adminRole.permissions).toContain('audit.view');

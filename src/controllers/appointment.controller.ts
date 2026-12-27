@@ -135,7 +135,8 @@ export class AppointmentController {
             customerName,
             customerPhone,
             customerEmail: customerEmail || null,
-            consultant: limit ? limit.employeeId : typeof req.body.employeeId === 'string' ? req.body.employeeId : null,
+            requiredEmployeeId: limit?.employeeId ?? undefined,
+            consultant: typeof req.body.employeeId === 'string' ? req.body.employeeId : null,
             category: typeof req.body.categoryId === 'string' ? req.body.categoryId : null,
           },
           schedule

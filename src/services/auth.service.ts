@@ -5,7 +5,7 @@ import { config } from '../config';
 import { prisma } from './db.service';
 import { AuthCache } from './auth-cache';
 import { AuditService } from './audit.service';
-import { ADMIN_PERMISSIONS, BUILT_IN_ROLES, isPermission, Permission } from '../config/permissions';
+import { ADMIN_PERMISSIONS, clinicRoleDefaults, BUILT_IN_ROLES, isPermission, Permission } from '../config/permissions';
 
 export type StaffRole = 'ADMIN' | 'PROVIDER' | 'FRONT_DESK' | 'PATIENT';
 
@@ -99,6 +99,7 @@ type UserForAccess = {
   role: StaffRole;
   tenantId: string;
   employeeId?: string | null;
+  tenant?: { industry: string };
   roleRef?: { code: string; name: string; permissions: string[]; isActive: boolean } | null;
 };
 
@@ -112,7 +113,7 @@ export class AuthService {
         select: { code: true, name: true, permissions: true, isActive: true },
       });
     }
-    const permissions = resolvePermissions(user.role, row);
+    const permissions = (!row && clinicRoleDefaults(user.role, user.tenant?.industry)) || resolvePermissions(user.role, row);
     const roleName = row?.name ?? BUILT_IN_ROLES[user.role].name;
     const employeeId = user.employeeId ?? null;
     return {
@@ -141,7 +142,7 @@ export class AuthService {
   public static async login(email: string, password: string, ip?: string): Promise<AuthResult> {
     const user = await prisma.user.findFirst({
       where: { email: { equals: email, mode: 'insensitive' }, isActive: true },
-      include: { roleRef: true },
+      include: { roleRef: true, tenant: { select: { industry: true } } },
     });
 
     const matches = await bcrypt.compare(password, user ? user.passwordHash : await getDummyHash());
@@ -220,7 +221,7 @@ export class AuthService {
 
     const user = await prisma.user.findFirst({
       where: { id: claims.sub, tenantId: claims.tid, isActive: true },
-      include: { roleRef: true },
+      include: { roleRef: true, tenant: { select: { industry: true } } },
     });
     // The user must still be active and unchanged since this token was issued.
     if (!user || user.updatedAt.getTime() !== claims.uv) {
@@ -290,7 +291,7 @@ export class AuthService {
 
     const user = await prisma.user.findFirst({
       where: { id: claims.sub, tenantId: claims.tid, isActive: true },
-      include: { roleRef: true },
+      include: { roleRef: true, tenant: { select: { industry: true } } },
     });
     if (!user) return null;
 
@@ -365,7 +366,7 @@ export class AuthService {
   public static async getPublicUser(ctx: AuthContext): Promise<PublicUser | null> {
     const user = await prisma.user.findFirst({
       where: { id: ctx.userId, tenantId: ctx.tenantId, isActive: true },
-      include: { roleRef: true },
+      include: { roleRef: true, tenant: { select: { industry: true } } },
     });
     return user ? (await AuthService.withAccess(user)).publicUser : null;
   }

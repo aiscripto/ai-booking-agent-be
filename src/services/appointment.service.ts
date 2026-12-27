@@ -257,49 +257,9 @@ export class AppointmentService {
         throw dbError;
       }
 
-      // A cancelled appointment keeps its row, and the unique index still covers it.
-      // Take that row over for the new customer. The status filter makes this atomic:
-      // if two callers race, only one update matches and the other gets a conflict.
-      const reclaimed = await prisma.appointment.updateMany({
-        where: {
-          tenantId,
-          calendarId: data.calendarId,
-          appointmentDateTime: data.appointmentDateTime,
-          status: 'CANCELLED',
-        },
-        data: {
-          status: 'SCHEDULED',
-          customerName: data.customerName,
-          customerPhone: data.customerPhone,
-          customerEmail: data.customerEmail || null,
-          employeeId: data.employeeId ?? null,
-          categoryId: data.categoryId ?? null,
-          googleEventId: null,
-          joinToken: null,
-          meetingUrl: null,
-          meetingProvider: null,
-          meetingExpiresAt: null,
-        },
-      });
-      if (reclaimed.count !== 1) {
-        // Two identical requests can race: the other one just won. Same customer means success.
-        const racedWinner = await this.findHeldByCustomer(tenantId, data);
-        if (racedWinner) {
-          return racedWinner;
-        }
-        throw new Error('Concurrency conflict: The requested slot was booked by another caller.');
-      }
-      appointment = await prisma.appointment.findFirst({
-        where: {
-          tenantId,
-          calendarId: data.calendarId,
-          appointmentDateTime: data.appointmentDateTime,
-          status: 'SCHEDULED',
-        },
-      });
-      if (!appointment) {
-        throw new Error('Concurrency conflict: The requested slot was booked by another caller.');
-      }
+      const racedWinner = await this.findHeldByCustomer(tenantId, data);
+      if (racedWinner) return racedWinner;
+      throw new Error('Concurrency conflict: The requested slot was booked by another caller.');
     }
 
     // Trigger background asynchronous Google Calendar synchronization
@@ -470,6 +430,12 @@ export class AppointmentService {
       return appointment;
     }
 
+    const changed = await prisma.appointment.updateMany({
+      where: { id: appointmentId, tenantId, status: 'SCHEDULED', ...(onlyEmployeeId ? { employeeId: onlyEmployeeId } : {}) },
+      data: { status: 'CANCELLED' },
+    });
+    if (!changed.count) throw new Error('Only scheduled appointments can be cancelled.');
+
     // If synchronized with Google Calendar, cancel there
     if (appointment.googleEventId) {
       try {
@@ -478,17 +444,6 @@ export class AppointmentService {
         console.warn(`[AppointmentService] Non-fatal error deleting calendar event on cancellation:`, error);
       }
     }
-
-    // Update status in local DB (Rule of Least Privilege: filter by tenantId)
-    await prisma.appointment.updateMany({
-      where: {
-        id: appointmentId,
-        tenantId,
-      },
-      data: {
-        status: 'CANCELLED',
-      },
-    });
 
     // The freed time can be offered again at once.
     slotCacheService.invalidate(`slots:${tenantId}:`);

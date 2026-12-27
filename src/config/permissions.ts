@@ -5,6 +5,7 @@
  */
 export const PERMISSIONS = [
   { code: 'dashboard.view', label: 'Use the dashboard', description: 'Sign in to the dashboard and see the calendar status and business labels.' },
+  { code: 'clinic.work', label: 'Complete clinic work', description: 'Record visit outcomes and complete assigned follow-ups.' },
   { code: 'appointments.view', label: 'See appointments', description: 'List appointments.' },
   { code: 'appointments.create', label: 'Book appointments', description: 'Create appointments and video links.' },
   { code: 'appointments.cancel', label: 'Cancel appointments', description: 'Cancel appointments.' },
@@ -68,3 +69,8 @@ export const EXTRA_SYSTEM_ROLES = {
 } as const;
 
 export type ExtraSystemRole = keyof typeof EXTRA_SYSTEM_ROLES;
+
+export function clinicRoleDefaults(code: string, industry?: string): Permission[] | null {
+  if (industry !== 'HEALTHCARE' || (code !== 'PROVIDER' && code !== 'CONSULTANT')) return null;
+  return [...EXTRA_SYSTEM_ROLES.CONSULTANT.permissions, 'clinic.work'];
+}

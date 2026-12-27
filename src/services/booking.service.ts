@@ -1,7 +1,7 @@
 import { prisma } from './db.service';
 import { AppointmentService } from './appointment.service';
 import { assertBookableSlot } from './booking-time';
-import { ConsultantService, consultantKey } from './consultants/consultant.service';
+import { ConsultantError, ConsultantService, consultantKey } from './consultants/consultant.service';
 import { TenantSchedule } from './tenant-schedule.service';
 
 /**
@@ -19,6 +19,7 @@ export interface BookingRequest {
   customerEmail?: string | null;
   /** A consultant (id or name) and a service category (id or name). Ignored when the business has no consultants. */
   consultant?: string | null;
+  requiredEmployeeId?: string;
   category?: string | null;
 }
 
@@ -31,6 +32,7 @@ export class BookingService {
 
     const consultantMode = await ConsultantService.isActive(tenantId);
     if (!consultantMode) {
+      if (request.requiredEmployeeId) throw new ConsultantError('Your employee profile is not bookable.');
       return {
         appointment: await AppointmentService.createAppointment(tenantId, {
           calendarId: request.calendarId,
@@ -50,14 +52,14 @@ export class BookingService {
         appointmentDateTime: request.when,
         customerPhone: request.customerPhone,
         status: 'SCHEDULED',
-        employeeId: { not: null },
+        employeeId: request.requiredEmployeeId ?? { not: null },
       },
       include: { employee: { select: { id: true, fullName: true, title: true } } },
     });
     if (already) return { appointment: already, consultant: already.employee };
 
     const categoryId = await ConsultantService.resolveCategory(tenantId, request.category);
-    const employeeId = await ConsultantService.resolveConsultant(tenantId, request.consultant);
+    const employeeId = request.requiredEmployeeId ?? await ConsultantService.resolveConsultant(tenantId, request.consultant);
     const candidates = await ConsultantService.candidatesAt(tenantId, request.when, schedule, { categoryId, employeeId });
 
     let lastError: Error | null = null;

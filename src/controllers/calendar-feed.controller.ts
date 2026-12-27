@@ -9,6 +9,10 @@ export class CalendarFeedController {
     try {
       const tenantId = req.auth!.tenantId;
       const ownEmployeeId = isOwnOnly(req.auth!.permissions) ? req.auth!.employeeId ?? null : null;
+      if (isOwnOnly(req.auth!.permissions) && !ownEmployeeId) {
+        res.json({ status: 'success', data: { links: [] } });
+        return;
+      }
       const protocol = req.protocol === 'https' || req.get('x-forwarded-proto') === 'https' ? 'https' : req.protocol;
       const host = req.get('x-forwarded-host') || req.get('host') || 'localhost';
       const baseUrl = `${protocol}://${host}`;

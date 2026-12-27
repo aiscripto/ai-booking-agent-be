@@ -291,7 +291,13 @@ model Appointment {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  @@unique([tenantId, calendarId, appointmentDateTime])
+  completedAt DateTime? @map("completed_at")
+  followUpTitle String? @map("follow_up_title")
+  followUpDue DateTime? @db.Date @map("follow_up_due")
+  followUpDoneAt DateTime? @map("follow_up_done_at")
+
+  // The partial unique index for occupied slots is created in the clinic migration.
+  @@index([tenantId, appointmentDateTime])
   @@index([tenantId])
   @@index([calendarId])
   @@index([appointmentDateTime])

@@ -50,7 +50,8 @@ describe('Cancel then rebook the same slot (DAT-001)', () => {
     expect(second.customerName).toBe('Second');
     expect(second.googleEventId).toBeNull();
     const rows = await prisma.appointment.findMany({ where: { tenantId, calendarId } });
-    expect(rows).toHaveLength(1);
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.id === first.id)?.status).toBe('CANCELLED');
   });
 
   it('still rejects a slot that is currently booked', async () => {
@@ -82,7 +83,8 @@ describe('Cancel then rebook the same slot (DAT-001)', () => {
     const rows = await prisma.appointment.findMany({
       where: { tenantId, calendarId, appointmentDateTime: raceSlot },
     });
-    expect(rows).toHaveLength(1);
-    expect(rows[0].status).toBe('SCHEDULED');
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.id === first.id)?.status).toBe('CANCELLED');
+    expect(rows.filter(row => row.status === 'SCHEDULED')).toHaveLength(1);
   });
 });
