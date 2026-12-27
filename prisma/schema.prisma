@@ -58,6 +58,8 @@ model Tenant {
   businessHours Json?        @map("business_hours")
   // IANA time zone of the business, for example "America/New_York". Empty = the server default.
   timeZone      String?      @map("time_zone")
+  // Regional & localization settings (locale, date/time format, first day of week, currency, phone code).
+  localization  Json?        @map("localization")
   // Last employee number handed out; the next employee gets this + 1 (assigned by the system)
   employeeSeq   Int          @default(0) @map("employee_seq")
   createdAt     DateTime     @default(now()) @map("created_at")

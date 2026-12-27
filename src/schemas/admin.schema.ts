@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ALL_PERMISSIONS, isPermission } from '../config/permissions';
 import { hasOpenDay, weeklyHoursSchema } from '../services/business-hours';
 import { isValidTimeZone } from '../services/tenant-schedule.service';
+import { localizationSchema } from '../config/localization';
 
 /** Text from a form: trimmed, and an empty box means "nothing" (null). */
 const text = (max: number) =>
@@ -49,6 +50,7 @@ export const businessSchema = z.object({
   longitude: z.number().min(-180).max(180).nullish().transform((v) => v ?? null),
   timeZone: z.string().trim().min(1, 'Choose a time zone.').refine(isValidTimeZone, { message: 'That is not a valid time zone (for example America/New_York).' }),
   businessHours: weeklyHoursSchema.refine(hasOpenDay, { message: 'Open at least one day, or nobody can book.' }),
+  localization: localizationSchema.optional(),
 }).refine((v) => (v.latitude === null) === (v.longitude === null), {
   message: 'Give both latitude and longitude, or neither.',
   path: ['latitude'],

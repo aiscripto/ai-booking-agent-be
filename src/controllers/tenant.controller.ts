@@ -7,6 +7,7 @@ import { slotCacheService } from '../services/slot-cache.service';
 import { TenantScheduleService } from '../services/tenant-schedule.service';
 import { summarize } from '../services/business-hours';
 import { ConsultantService } from '../services/consultants/consultant.service';
+import { normalizeLocalization } from '../config/localization';
 
 
 export class TenantController {
@@ -54,6 +55,7 @@ export class TenantController {
           // The time zone every time should be shown in (times are stored in UTC).
           timeZone: when.timeZone,
           businessHours: when.businessHours,
+          localization: normalizeLocalization(tenant?.localization),
         },
       });
     } catch (error) {
